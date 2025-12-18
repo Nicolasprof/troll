@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Vasculhar e Pintar — FIEL (Painel → Planilha) com Mario</title>
+  <style>
+    :root{
+      --bg:#0b1220; --card:#0f1a33; --muted:#a9b4d0; --text:#e9eeff;
+      --line:#223056; --hl:#cfe8ff; --hlText:#0b1220; --ok:#2dd4bf; --warn:#fbbf24;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--text)}
+    header{padding:16px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(11,18,32,.92);backdrop-filter: blur(6px);z-index:10}
+    h1{margin:0;font-size:16px}
+    p{margin:6px 0 0;color:var(--muted);font-size:12px}
+    main{padding:16px 18px;max-width:1600px;margin:0 auto}
+    .grid{display:grid;gap:14px}
+    @media(min-width:1100px){.grid{grid-template-columns:1fr 1fr}}
+    .card{border:1px solid var(--line);border-radius:14px;padding:14px;background:rgba(255,255,255,.03)}
+    .card h2{margin:0 0 8px;font-size:14px}
+    .hint{margin:0 0 10px;color:var(--muted);font-size:12px}
+    textarea{
+      width:100%;min-height:260px;resize:vertical;
+      background:#071027;color:var(--text);
+      border:1px solid var(--line);border-radius:12px;
+      padding:10px 12px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+      font-size:12px;line-height:1.35;outline:none;
+    }
+    textarea:focus{border-color:rgba(122,167,255,.8);box-shadow:0 0 0 3px rgba(122,167,255,.15)}
+    .row{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:10px}
+    .field{display:flex;flex-direction:column;gap:6px}
+    label{font-size:12px;color:var(--muted)}
+    input[type="text"], input[type="number"]{
+      background:#071027;color:var(--text);
+      border:1px solid var(--line);border-radius:10px;
+      padding:8px 10px;font-size:12px;outline:none;min-width:120px;
+    }
+    input:focus{border-color:rgba(122,167,255,.8);box-shadow:0 0 0 3px rgba(122,167,255,.15)}
+    .checks{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 0}
+    .checks label{display:flex;gap:8px;align-items:center;color:var(--text);font-size:12px}
+    .btnbar{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+    button{
+      background:linear-gradient(180deg, rgba(122,167,255,.95), rgba(83,130,255,.95));
+      color:#061026;border:0;border-radius:12px;
+      padding:10px 12px;font-weight:800;font-size:12px;cursor:pointer;
+    }
+    button.secondary{background:transparent;color:var(--text);border:1px solid var(--line);font-weight:700}
+    .stats{margin-top:12px;display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--muted)}
+    .pill{border:1px solid var(--line);padding:6px 10px;border-radius:999px;background:rgba(255,255,255,.02)}
+    .pill strong{color:var(--text)}
+    .ok{color:var(--ok)} .warn{color:var(--warn)}
+    .split{display:grid;grid-template-columns:1fr;gap:14px;margin-top:14px}
+    @media(min-width:1100px){.split{grid-template-columns: 2fr 1fr}}
+    .out{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#071027;display:none}
+    .outheader{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+    .badge{font-size:11px;padding:4px 8px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.02);color:var(--muted)}
+    table{width:100%;border-collapse:collapse}
+    th, td{border-bottom:1px solid rgba(34,48,86,.6);padding:8px 10px;font-size:12px;vertical-align:top}
+    th{position:sticky;top:0;background:#071027;color:var(--muted);text-align:left}
+    tr.match td{background:var(--hl);color:var(--hlText);border-bottom:1px solid rgba(11,18,32,.2)}
+    .mini{max-height:520px; overflow:auto;}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace}
+  </style>
+</head>
+<body>
+<header>
+  <h1>Vasculhar e Pintar — (FIEL do Painel 1) → Planilha 2, com Mario</h1>
+  <p>O Painel 1 é por blocos: “FIEL” → número embaixo → “Encontrado na outra lista por:” → linha com nome. O sistema extrai (Número+Nome), vasculha a planilha e pinta a linha inteira quando achar, colocando o Mario no início.</p>
+</header>
+
+<main>
+  <div class="grid">
+    <section class="card">
+      <h2>1) Colagem do Painel (com FIEL)</h2>
+      <p class="hint">Cole tudo aqui (vários blocos). O sistema procura “FIEL”, pega o número logo abaixo e pega o nome na linha depois de “Encontrado na outra lista por:”.</p>
+
+      <div class="row">
+        <div class="field">
+          <label>Texto de status</label>
+          <input id="statusTxt" type="text" value="FIEL" />
+        </div>
+        <div class="field">
+          <label>Janela de busca do nome (linhas após o número)</label>
+          <input id="lookahead" type="number" value="20" min="3" />
+        </div>
+        <div class="field">
+          <label>Mínimo de dígitos do número</label>
+          <input id="minDigits" type="number" value="6" min="1" />
+        </div>
+      </div>
+
+      <div class="checks">
+        <label><input id="normalize" type="checkbox" checked /> Normalizar nomes (maiusc/sem acento/trim)</label>
+        <label><input id="digitsOnly" type="checkbox" checked /> Número: manter só dígitos</label>
+        <label><input id="useEncontrado" type="checkbox" checked /> Preferir “Encontrado na outra lista por:” para pegar o nome</label>
+      </div>
+
+      <textarea id="panel1" placeholder="Cole aqui o painel (com FIEL, número e nome)"></textarea>
+    </section>
+
+    <section class="card">
+      <h2>2) Colagem da Planilha (Lista)</h2>
+      <p class="hint">Cole a tabela. Por padrão: Número na coluna A e Nome na coluna J. O sistema pinta a linha inteira e coloca o Mario na frente.</p>
+
+      <div class="row">
+        <div class="field">
+          <label>Coluna do Número</label>
+          <input id="numCol" type="text" value="A" />
+        </div>
+        <div class="field">
+          <label>Coluna do Nome</label>
+          <input id="nameCol" type="text" value="J" />
+        </div>
+        <div class="field">
+          <label>Mostrar até coluna</label>
+          <input id="showTo" type="text" value="Z" />
+        </div>
+      </div>
+
+      <div class="checks">
+        <label><input id="hasHeader" type="checkbox" checked /> Primeira linha é cabeçalho</label>
+        <label><input id="fallbackRowScan" type="checkbox" /> Se A/J estiverem vazios, vasculhar a linha inteira</label>
+      </div>
+
+      <textarea id="panel2" placeholder="Cole aqui a planilha (TSV do Sheets/Excel)"></textarea>
+
+      <div class="btnbar">
+        <button id="runBtn">Vasculhar e Pintar</button>
+        <button id="clearBtn" class="secondary">Limpar</button>
+      </div>
+
+      <div class="stats" id="stats"></div>
+    </section>
+  </div>
+
+  <div class="split">
+    <section class="out" id="outBox">
+      <div class="outheader">
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <strong>Resultado (Planilha 2 pintada)</strong>
+          <span class="badge" id="matchBadge">0 linhas pintadas</span>
+          <span class="badge" id="rowBadge">0 linhas</span>
+        </div>
+        <div class="small">Linhas encontradas ficam em azul claro; Mario aparece na 1ª coluna.</div>
+      </div>
+      <div class="mini">
+        <table id="outTable"></table>
+      </div>
+    </section>
+
+    <section class="out" id="debugBox">
+      <div class="outheader">
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <strong>DEBUG (pares extraídos do Painel 1)</strong>
+          <span class="badge" id="pairBadge">0 pares</span>
+        </div>
+        <div class="small">Se o par estiver errado aqui, não vai pintar.</div>
+      </div>
+      <div class="mini">
+        <table id="dbgTable"></table>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  function colToIndex(col){
+    const s = String(col || '').trim().toUpperCase();
+    if(!s) return null;
+    let n = 0;
+    for(let i=0;i<s.length;i++){
+      const c = s.charCodeAt(i);
+      if(c < 65 || c > 90) return null;
+      n = n * 26 + (c - 64);
+    }
+    return n - 1;
+  }
+  function indexToCol(index){
+    let n = index + 1, s = '';
+    while(n > 0){
+      const r = (n - 1) % 26;
+      s = String.fromCharCode(65 + r) + s;
+      n = Math.floor((n - 1) / 26);
+    }
+    return s;
+  }
+  function stripDiacritics(s){
+    return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+  function normalizeText(s, enabled){
+    let out = String(s ?? '').replace(/\s+/g,' ').trim();
+    if(enabled) out = stripDiacritics(out).toUpperCase();
+    return out;
+  }
+  function onlyDigits(s){ return String(s ?? '').replace(/\D+/g,''); }
+
+  // Parser TSV/CSV simples
+  function detectDelimiter(text){
+    if (text.includes('\t')) return '\t';
+    const comma = (text.match(/,/g) || []).length;
+    const semi = (text.match(/;/g) || []).length;
+    return semi > comma ? ';' : ',';
+  }
+  function parseCSVLine(line, delim){
+    const out = [];
+    let cur = '', inQ = false;
+    for(let i=0;i<line.length;i++){
+      const ch = line[i];
+      if (ch === '"'){
+        if (inQ && line[i+1] === '"'){ cur += '"'; i++; }
+        else inQ = !inQ;
+      } else if (ch === delim && !inQ){
+        out.push(cur); cur = '';
+      } else cur += ch;
+    }
+    out.push(cur);
+    return out;
+  }
+  function parseTable(text){
+    const raw = String(text || '').replace(/\r/g,'').trim();
+    if(!raw) return [];
+    const delim = detectDelimiter(raw);
+    const lines = raw.split('\n').filter(l => l.trim().length>0);
+    return lines.map(line => delim === '\t' ? line.split('\t') : parseCSVLine(line, delim));
+  }
+
+  function extractFirstBigNumberFromLine(line, minDigits){
+    const m = String(line || '').match(/\d+/g);
+    if(!m) return '';
+    let best = '';
+    for(const cand of m){
+      if(cand.length >= minDigits && cand.length > best.length) best = cand;
+    }
+    return best;
+  }
+
+  function extractNameFromLine(line, normalizeOn){
+    // remove números e pontuação, pega só letras/espaços
+    let s = String(line || '');
+    // se tiver aspas, tenta pegar o conteúdo entre aspas
+    const q = s.match(/"([^"]+)"/);
+    if(q && q[1]) s = q[1];
+
+    s = s.replace(/\d+/g, ' ');
+    s = s.replace(/[^\p{L}\s]/gu, ' '); // letras unicode
+    s = s.replace(/\s+/g,' ').trim();
+
+    return normalizeText(s, normalizeOn);
+  }
+
+  function parsePanel1Blocks(panelText, statusTxt, lookaheadLines, minDigits, normalizeOn, digitsOnly, useEncontrado){
+    const lines = String(panelText || '').replace(/\r/g,'').split('\n')
+      .map(l => l.trim())
+      .filter(l => l.length > 0);
+
+    const statusN = normalizeText(statusTxt, true);
+    const out = [];
+    const pairs = new Set();
+
+    for(let i=0;i<lines.length;i++){
+      const L = normalizeText(lines[i], true);
+      // gatilho: linha que contém FIEL
+      if(!L.includes(statusN)) continue;
+
+      // 1) pegar número logo abaixo (próximas linhas)
+      let num = '';
+      let j = i + 1;
+      while(j < lines.length && (j - i) <= 6){ // normalmente o número vem logo embaixo
+        num = extractFirstBigNumberFromLine(lines[j], minDigits);
+        if(num) break;
+        j++;
+      }
+      if(!num) continue;
+      if(digitsOnly) num = onlyDigits(num);
+
+      // 2) pegar nome: preferir após "Encontrado na outra lista por:"
+      let nome = '';
+      const end = Math.min(lines.length, j + 1 + lookaheadLines);
+
+      if(useEncontrado){
+        for(let k=j+1; k<end; k++){
+          const kk = normalizeText(lines[k], true);
+          if(kk.includes('ENCONTRADO NA OUTRA LISTA POR')){
+            // pega a próxima linha não vazia como nome
+            for(let t=k+1; t<end; t++){
+              if(lines[t] && lines[t].trim()){
+                nome = extractNameFromLine(lines[t], normalizeOn);
+                break;
+              }
+            }
+            break;
+          }
+        }
+      }
+
+      // fallback: primeira linha “com cara de nome” dentro da janela
+      if(!nome){
+        for(let k=j+1; k<end; k++){
+          const cand = extractNameFromLine(lines[k], normalizeOn);
+          // heurística: nome com tamanho razoável e com espaço
+          if(cand && cand.length >= 10 && cand.includes(' ')){
+            nome = cand;
+            break;
+          }
+        }
+      }
+
+      if(!nome) continue;
+
+      const key = `${num}|${nome}`;
+      if(!pairs.has(key)){
+        pairs.add(key);
+        out.push({num, nome, key, origem:`FIEL@linha${i+1}`});
+      }
+    }
+
+    return out;
+  }
+
+  function buildDebugTable(pairs){
+    const table = $('dbgTable');
+    table.innerHTML = '';
+    const thead = document.createElement('thead');
+    thead.innerHTML = `
+      <tr>
+        <th>#</th>
+        <th>Número</th>
+        <th>Nome</th>
+        <th class="mono">Chave</th>
+        <th>Origem</th>
+      </tr>`;
+    table.appendChild(thead);
+
+    const tbody = document.createElement('tbody');
+    pairs.forEach((p, idx)=>{
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${idx+1}</td>
+        <td class="mono">${p.num}</td>
+        <td>${p.nome}</td>
+        <td class="mono">${p.key}</td>
+        <td>${p.origem}</td>`;
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+  }
+
+  function escapeHtml(s){
+    return String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+
+  function buildOutputTable(rows, matches, showToIdx, hasHeader){
+    const table = $('outTable');
+    table.innerHTML = '';
+
+    const headerRow = hasHeader ? rows[0] : null;
+    const bodyRows = hasHeader ? rows.slice(1) : rows;
+
+    const maxCols = Math.min(showToIdx + 1, Math.max(...rows.map(r => r.length), 1));
+
+    // THEAD
+    const thead = document.createElement('thead');
+    const trh = document.createElement('tr');
+
+    // coluna extra do Mario
+    const th0 = document.createElement('th');
+    th0.textContent = 'MARIO';
+    trh.appendChild(th0);
+
+    for(let c=0;c<maxCols;c++){
+      const th = document.createElement('th');
+      th.textContent = (headerRow && String(headerRow[c]||'').trim()) ? String(headerRow[c]).trim() : indexToCol(c);
+      trh.appendChild(th);
+    }
+    thead.appendChild(trh);
+    table.appendChild(thead);
+
+    // TBODY
+    const tbody = document.createElement('tbody');
+    bodyRows.forEach((r, i)=>{
+      const tr = document.createElement('tr');
+      if(matches[i]) tr.classList.add('match');
+
+      const td0 = document.createElement('td');
+      td0.textContent = matches[i] ? '🍄' : '';
+      tr.appendChild(td0);
+
+      for(let c=0;c<maxCols;c++){
+        const td = document.createElement('td');
+        td.innerHTML = escapeHtml(r[c] ?? '');
+        tr.appendChild(td);
+      }
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+  }
+
+  function setStats(items){
+    const box = $('stats');
+    box.innerHTML = '';
+    for(const it of items){
+      const div = document.createElement('div');
+      div.className = 'pill';
+      div.innerHTML = `${it.label} <strong class="${it.cls||''}">${it.value}</strong>`;
+      box.appendChild(div);
+    }
+  }
+
+  function run(){
+    const panel1 = $('panel1').value;
+    const panel2 = $('panel2').value;
+
+    const statusTxt = $('statusTxt').value || 'FIEL';
+    const lookahead = Math.max(3, parseInt($('lookahead').value || '20', 10));
+    const minDigits = Math.max(1, parseInt($('minDigits').value || '6', 10));
+    const normalizeOn = $('normalize').checked;
+    const digitsOnly = $('digitsOnly').checked;
+    const useEncontrado = $('useEncontrado').checked;
+
+    const numIdx = colToIndex($('numCol').value);
+    const nameIdx = colToIndex($('nameCol').value);
+    const showToIdx = colToIndex($('showTo').value);
+    const hasHeader = $('hasHeader').checked;
+    const fallbackRowScan = $('fallbackRowScan').checked;
+
+    const errs = [];
+    if(!panel1.trim()) errs.push('Cole o Painel 1 (com FIEL).');
+    if(!panel2.trim()) errs.push('Cole a Planilha 2.');
+    if(showToIdx === null) errs.push('Coluna "Mostrar até" inválida (ex.: Z).');
+    if(errs.length){
+      setStats([{label:'Erro:', value: errs.join(' | '), cls:'warn'}]);
+      $('outBox').style.display = 'none';
+      $('debugBox').style.display = 'none';
+      return;
+    }
+
+    // 1) Extrair pares do Painel 1
+    const pairs = parsePanel1Blocks(panel1, statusTxt, lookahead, minDigits, normalizeOn, digitsOnly, useEncontrado);
+    const keySet = new Set(pairs.map(p => p.key));
+
+    // 2) Ler Planilha 2 e casar
+    const rows = parseTable(panel2);
+    if(rows.length === 0){
+      setStats([{label:'Erro:', value:'Planilha 2 vazia/ilegível.', cls:'warn'}]);
+      $('outBox').style.display = 'none';
+      $('debugBox').style.display = 'none';
+      return;
+    }
+
+    const body = hasHeader ? rows.slice(1) : rows;
+    const matches = [];
+    let matchCount = 0;
+
+    for(const r of body){
+      let num = '';
+      let nome = '';
+
+      if(numIdx !== null && r[numIdx] !== undefined) num = String(r[numIdx] ?? '');
+      if(nameIdx !== null && r[nameIdx] !== undefined) nome = String(r[nameIdx] ?? '');
+
+      // fallback: se vazio, tenta varrer linha inteira
+      if(fallbackRowScan && (!num || !nome)){
+        const rowText = r.join(' ');
+        if(!num) num = extractFirstBigNumberFromLine(rowText, minDigits);
+        if(!nome) nome = extractNameFromLine(rowText, normalizeOn);
+      }
+
+      num = digitsOnly ? onlyDigits(num) : normalizeText(num, true);
+      if(digitsOnly) num = onlyDigits(num); // garante
+      nome = normalizeText(nome, normalizeOn);
+
+      const key = (num && nome) ? `${num}|${nome}` : '';
+      const m = !!(key && keySet.has(key));
+      matches.push(m);
+      if(m) matchCount++;
+    }
+
+    // 3) Render
+    $('outBox').style.display = 'block';
+    $('debugBox').style.display = 'block';
+    $('matchBadge').textContent = `${matchCount} linhas pintadas`;
+    $('rowBadge').textContent = `${body.length} linhas na planilha`;
+    $('pairBadge').textContent = `${pairs.length} pares`;
+
+    buildOutputTable(rows, matches, showToIdx, hasHeader);
+    buildDebugTable(pairs);
+
+    setStats([
+      {label:'Pares extraídos (Painel 1):', value: pairs.length, cls: pairs.length ? 'ok' : 'warn'},
+      {label:'Linhas na Planilha 2:', value: body.length},
+      {label:'Linhas pintadas:', value: matchCount, cls: matchCount ? 'ok' : 'warn'}
+    ]);
+  }
+
+  function clearAll(){
+    $('panel1').value = '';
+    $('panel2').value = '';
+    $('outBox').style.display = 'none';
+    $('debugBox').style.display = 'none';
+    setStats([{label:'Pronto:', value:'Cole os dois painéis e clique em “Vasculhar e Pintar”.', cls:'ok'}]);
+  }
+
+  $('runBtn').addEventListener('click', run);
+  $('clearBtn').addEventListener('click', clearAll);
+  clearAll();
+</script>
+</body>
+</html>
